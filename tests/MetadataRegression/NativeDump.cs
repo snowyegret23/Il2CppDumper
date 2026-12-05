@@ -15,6 +15,7 @@ internal static class NativeDump
         var headers = pe.PEHeaders;
         var optional = headers.PEHeader ?? throw new InvalidDataException("Missing PE optional header.");
         Require(headers.CorHeader == null, "Expected a native PE image.");
+        string map = mapPath == null ? null : File.ReadAllText(mapPath);
         var output = Directory.CreateTempSubdirectory("il2cpp-v111-");
         try
         {
@@ -26,6 +27,7 @@ internal static class NativeDump
                 ulong va = Convert.ToUInt64(line.Groups[1].Value, 16);
                 Require(va > optional.ImageBase, $"Invalid {name} address.");
                 ulong raw = FileOffset(va - optional.ImageBase, executable: false);
+                CheckLinkedAddress("g_" + name, name, va);
                 Console.WriteLine($"{name} VA 0x{va:X}, file offset 0x{raw:X}.");
             }
 
@@ -35,17 +37,11 @@ internal static class NativeDump
             ulong rva = method.GetProperty("Address").GetUInt64();
             ulong offset = FileOffset(rva, executable: true);
             ulong vaMethod = optional.ImageBase + rva;
-            if (mapPath != null)
-            {
-                var symbol = Regex.Match(File.ReadAllText(mapPath),
-                    @"(?im)^\s*[0-9a-f]+:[0-9a-f]+\s+_?Example_ExampleMethod_m[0-9a-f]+\s+([0-9a-f]+)\b");
-                Require(symbol.Success, "MSVC linker map has no Example_ExampleMethod symbol.");
-                ulong linkedVa = Convert.ToUInt64(symbol.Groups[1].Value, 16);
-                Require(linkedVa == vaMethod, $"ExampleMethod VA 0x{vaMethod:X} differs from linker VA 0x{linkedVa:X}.");
-            }
-            Require(method.GetProperty("Signature").GetString() ==
+            CheckLinkedAddress("Example_ExampleMethod_m[0-9a-f]+", "ExampleMethod", vaMethod);
+            string signature = method.GetProperty("Signature").GetString();
+            Require(signature ==
                 "int32_t Example__ExampleMethod (int32_t a, System_String_o* b, int32_t c, const MethodInfo* method);",
-                "script.json has the wrong native ExampleMethod signature.");
+                $"Unexpected native ExampleMethod signature in script.json: {signature}");
             Require(script.RootElement.GetProperty("Addresses").EnumerateArray().Any(a => a.GetUInt64() == rva),
                 "ExampleMethod is missing from the native function addresses.");
             string dump = File.ReadAllText(Path.Combine(output.FullName, "dump.cs"));
@@ -82,6 +78,17 @@ internal static class NativeDump
         finally
         {
             output.Delete(recursive: true);
+        }
+
+        void CheckLinkedAddress(string pattern, string name, ulong va)
+        {
+            if (map == null)
+                return;
+            var symbol = Regex.Match(map,
+                $@"(?im)^[ \t]*[0-9a-f]+:[0-9a-f]+[ \t]+[?_]?(?:{pattern})(?:@@\S*)?[ \t]+([0-9a-f]+)\b");
+            Require(symbol.Success, $"MSVC linker map has no {name} symbol.");
+            ulong linkedVa = Convert.ToUInt64(symbol.Groups[1].Value, 16);
+            Require(linkedVa == va, $"{name} VA 0x{va:X} differs from linker VA 0x{linkedVa:X}.");
         }
 
         ulong FileOffset(ulong rva, bool executable)

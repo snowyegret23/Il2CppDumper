@@ -41,9 +41,9 @@ through the input PE section table, and compares its file offset, address and
 signature across `script.json`, `dump.cs` and the restored `Example.exe`.
 It also checks the return and parameter markers, the default value, the v111
 native header and the addressed string literal. Passing the optional MSVC map
-also checks the method's VA against the linker's symbol for `ExampleMethod`.
-The fixture is generated from
-source and the test removes its temporary dump.
+checks both registrations and the method against the linker's symbols. CI also
+substitutes `Main`'s address for `ExampleMethod` in a copy of the map and
+requires that specific mismatch to fail. The test removes its temporary dump.
 
 The v111 support adapts the layout work from
 [roytu/Il2CppDumper](https://github.com/roytu/Il2CppDumper/commit/079549baba2533d5a40033dd060c8a2b494b601c)

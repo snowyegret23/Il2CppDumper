@@ -61,3 +61,15 @@ jobs:
         run: |
           Get-FileHash fixture/GameAssembly.dll, fixture/Data/Metadata/global-metadata.dat | Format-List Path, Hash
           dotnet run --no-build --project tests/MetadataRegression --configuration Release -- fixture/GameAssembly.dll fixture/Data/Metadata/global-metadata.dat fixture/GameAssembly.map
+      - name: Reject a different native function at a valid code address
+        run: |
+          $map = [IO.File]::ReadAllText((Resolve-Path fixture/GameAssembly.map))
+          $wrong = $map.Replace('Example_ExampleMethod_m', 'Original_ExampleMethod_m').Replace('Example_Main_m', 'Example_ExampleMethod_m')
+          $wrongPath = Join-Path $env:RUNNER_TEMP 'mismatched.map'
+          [IO.File]::WriteAllText($wrongPath, $wrong)
+          $PSNativeCommandUseErrorActionPreference = $false
+          $log = dotnet run --no-build --project tests/MetadataRegression --configuration Release -- fixture/GameAssembly.dll fixture/Data/Metadata/global-metadata.dat $wrongPath 2>&1
+          $mismatch = $log -match 'ExampleMethod VA 0x[0-9A-F]+ differs from linker VA'
+          if ($LASTEXITCODE -eq 0 -or -not $mismatch) { throw "Expected a method address mismatch. $log" }
+          $mismatch | Write-Host
+          exit 0
