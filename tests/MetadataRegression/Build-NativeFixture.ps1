@@ -21,7 +21,9 @@ dotnet $csc /nologo /noconfig /nostdlib+ /target:exe /optimize+ "/reference:$cor
 $linked = Join-Path $build 'linked'
 $cpp = Join-Path $build 'cpp'
 $data = Join-Path $build 'Data'
-& (Join-Path $tools 'UnityLinker.exe') "--include-assembly=$assembly" "--search-directory=$profile" "--out=$linked" --dotnetruntime=il2cpp --dotnetprofile=unityaot-win32 --rule-set=aggressive
+$descriptors = Join-Path $editor 'il2cpp/LinkerDescriptors'
+& (Join-Path $tools 'UnityLinker.exe') "--include-assembly=$assembly,$coreLibrary" "--search-directory=$profile" "--descriptor-directory=$descriptors" "--out=$linked" --core-action=link --dotnetruntime=il2cpp --dotnetprofile=unityaot-win32 --rule-set=aggressive
 $il2cpp = Join-Path $tools 'il2cpp.exe'
 & $il2cpp --convert-to-cpp "--directory=$linked" "--generatedcppdir=$cpp" "--data-folder=$data" --dotnetprofile=unityaot-win32
-& $il2cpp --compile-cpp --libil2cpp-static --platform=WindowsDesktop --architecture=x64 --configuration=Release "--generatedcppdir=$cpp" "--baselib-directory=$baselib" "--outputpath=$build/GameAssembly.dll" "--cachedirectory=$build/cache" --dotnetprofile=unityaot-win32
+$map = Join-Path $build 'GameAssembly.map'
+& $il2cpp --compile-cpp --libil2cpp-static --platform=WindowsDesktop --architecture=x64 --configuration=Release "--generatedcppdir=$cpp" "--baselib-directory=$baselib" "--outputpath=$build/GameAssembly.dll" "--cachedirectory=$build/cache" "--linker-flags=/MAP:`"$map`"" --dotnetprofile=unityaot-win32

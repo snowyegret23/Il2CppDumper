@@ -32,15 +32,17 @@ directory and pass the matching pair to the regression runner.
 
 ```powershell
 ./tests/MetadataRegression/Build-NativeFixture.ps1 -EditorData 'C:/Program Files/Unity/Hub/Editor/6000.7.0b11/Editor/Data' -BuildDirectory fixture
-dotnet run --project tests/MetadataRegression -- fixture/GameAssembly.dll fixture/Data/Metadata/global-metadata.dat
+dotnet run --project tests/MetadataRegression -- fixture/GameAssembly.dll fixture/Data/Metadata/global-metadata.dat fixture/GameAssembly.map
 ```
 
-The two-file test starts the ordinary CLI with closed stdin and a fresh output
+The native test starts the ordinary CLI with closed stdin and a fresh output
 directory. It checks both automatic registrations, maps the example method's RVA
 through the input PE section table, and compares its file offset, address and
 signature across `script.json`, `dump.cs` and the restored `Example.exe`.
 It also checks the return and parameter markers, the default value, the v111
-native header and the addressed string literal. The fixture is generated from
+native header and the addressed string literal. Passing the optional MSVC map
+also checks the method's VA against the linker's symbol for `ExampleMethod`.
+The fixture is generated from
 source and the test removes its temporary dump.
 
 The v111 support adapts the layout work from

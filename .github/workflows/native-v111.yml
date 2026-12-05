@@ -27,10 +27,11 @@ jobs:
         run: dotnet run --project tests/MetadataRegression --configuration Release
       - name: Restore the example player
         id: fixture
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             fixture/GameAssembly.dll
+            fixture/GameAssembly.map
             fixture/Data/Metadata/global-metadata.dat
           key: unity-6000.7.0b11-win64-${{ hashFiles('tests/MetadataRegression/Build-NativeFixture.ps1', 'tests/MetadataRegression/Example.cs.txt') }}
       - name: Build the example with Unity 6000.7.0b11
@@ -47,5 +48,16 @@ jobs:
             Remove-Item -LiteralPath $installer
           }
           ./tests/MetadataRegression/Build-NativeFixture.ps1 -EditorData "$unity/Editor/Data" -BuildDirectory fixture
+      - name: Cache the compiled example
+        if: steps.fixture.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            fixture/GameAssembly.dll
+            fixture/GameAssembly.map
+            fixture/Data/Metadata/global-metadata.dat
+          key: ${{ steps.fixture.outputs.cache-primary-key }}
       - name: Verify the full native dump
-        run: dotnet run --no-build --project tests/MetadataRegression --configuration Release -- fixture/GameAssembly.dll fixture/Data/Metadata/global-metadata.dat
+        run: |
+          Get-FileHash fixture/GameAssembly.dll, fixture/Data/Metadata/global-metadata.dat | Format-List Path, Hash
+          dotnet run --no-build --project tests/MetadataRegression --configuration Release -- fixture/GameAssembly.dll fixture/Data/Metadata/global-metadata.dat fixture/GameAssembly.map

@@ -7,7 +7,7 @@ using Metadata = Il2CppDumper.Metadata;
 
 internal static class NativeDump
 {
-    public static async Task Verify(string binaryPath, string metadataPath)
+    public static async Task Verify(string binaryPath, string metadataPath, string mapPath)
     {
         string binary = Path.GetFullPath(binaryPath);
         using var input = File.OpenRead(binary);
@@ -25,7 +25,8 @@ internal static class NativeDump
                 Require(line.Success, $"Missing automatic {name}.");
                 ulong va = Convert.ToUInt64(line.Groups[1].Value, 16);
                 Require(va > optional.ImageBase, $"Invalid {name} address.");
-                FileOffset(va - optional.ImageBase, executable: false);
+                ulong raw = FileOffset(va - optional.ImageBase, executable: false);
+                Console.WriteLine($"{name} VA 0x{va:X}, file offset 0x{raw:X}.");
             }
 
             using var script = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output.FullName, "script.json")));
@@ -34,6 +35,17 @@ internal static class NativeDump
             ulong rva = method.GetProperty("Address").GetUInt64();
             ulong offset = FileOffset(rva, executable: true);
             ulong vaMethod = optional.ImageBase + rva;
+            if (mapPath != null)
+            {
+                var symbol = Regex.Match(File.ReadAllText(mapPath),
+                    @"(?im)^\s*[0-9a-f]+:[0-9a-f]+\s+_?Example_ExampleMethod_m[0-9a-f]+\s+([0-9a-f]+)\b");
+                Require(symbol.Success, "MSVC linker map has no Example_ExampleMethod symbol.");
+                ulong linkedVa = Convert.ToUInt64(symbol.Groups[1].Value, 16);
+                Require(linkedVa == vaMethod, $"ExampleMethod VA 0x{vaMethod:X} differs from linker VA 0x{linkedVa:X}.");
+            }
+            Require(method.GetProperty("Signature").GetString() ==
+                "int32_t Example__ExampleMethod (int32_t a, System_String_o* b, int32_t c, const MethodInfo* method);",
+                "script.json has the wrong native ExampleMethod signature.");
             Require(script.RootElement.GetProperty("Addresses").EnumerateArray().Any(a => a.GetUInt64() == rva),
                 "ExampleMethod is missing from the native function addresses.");
             string dump = File.ReadAllText(Path.Combine(output.FullName, "dump.cs"));
