@@ -1,5 +1,11 @@
 using Il2CppDumper;
 
+if (args.Length > 3)
+{
+    Console.Error.WriteLine("Usage: MetadataRegression [global-metadata.dat | GameAssembly.dll global-metadata.dat [GameAssembly.map]]");
+    return 2;
+}
+
 foreach (int width in new[] { 1, 2, 4 })
 {
     int returnType = width switch { 1 => 245, 2 => 65000, _ => 70000 };
@@ -36,9 +42,9 @@ var rgctxRows = new byte[] { 1, 5, 6, 3, 7, 8, 1 }.Select(kind =>
 Check(RuntimeRgctx(110, rgctxRows).Count() == 7 && RuntimeRgctx(111, rgctxRows).Count() == 5,
     "v111 collapses paired runtime RGCTX rows without changing v110");
 Console.WriteLine("IL2CPP metadata v110/v111 regression tests passed.");
-if (args.Length == 1)
+if (args.Length != 0)
 {
-    using var stream = new MemoryStream(File.ReadAllBytes(args[0]));
+    using var stream = new MemoryStream(File.ReadAllBytes(args.Length == 1 ? args[0] : args[1]));
     using var sample = new Metadata(stream);
     Check(sample.Version == 111, "Unity-generated fixture version");
     var method = sample.methodDefs.Single(m => sample.GetStringFromIndex(m.nameIndex) == "ExampleMethod");
@@ -57,6 +63,9 @@ if (args.Length == 1)
         "Unity-generated paired RGCTX records");
     Console.WriteLine("Unity-generated v111 metadata passed.");
 }
+if (args.Length >= 2)
+    await NativeDump.Verify(args[0], args[1], args.ElementAtOrDefault(2));
+return 0;
 
 static MemoryStream Fixture(int version, int width, int returnType, bool badOffset = false,
     bool truncateCount = false, bool badParamRange = false)

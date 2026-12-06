@@ -22,9 +22,28 @@ dotnet run --project tests/MetadataRegression -- /path/to/Metadata/global-metada
 ```
 
 This checks the known method, parameter types and names, and the presence of
-the return and parameter custom attributes in the compiler's metadata. The
-generated binary and metadata are not distributed in this repository. This is
-a metadata reader test, not a native registration or full dump test.
+the return and parameter custom attributes in the compiler's metadata.
+
+### Windows native dump
+
+With Unity 6000.7.0b11, Windows IL2CPP Build Support, Visual Studio C++ build
+tools, the .NET SDK and PowerShell 7.3 or newer, build the example in a fresh
+directory and pass the matching pair to the regression runner.
+
+```powershell
+./tests/MetadataRegression/Build-NativeFixture.ps1 -EditorData 'C:/Program Files/Unity/Hub/Editor/6000.7.0b11/Editor/Data' -BuildDirectory fixture
+dotnet run --project tests/MetadataRegression -- fixture/GameAssembly.dll fixture/Data/Metadata/global-metadata.dat fixture/GameAssembly.map
+```
+
+The native test starts the ordinary CLI with closed stdin and a fresh output
+directory. It checks both automatic registrations, maps the example method's RVA
+through the input PE section table, and compares its file offset, address and
+signature across `script.json`, `dump.cs` and the restored `Example.exe`.
+It also checks the return and parameter markers, the default value, the v111
+native header and the addressed string literal. Passing the optional MSVC map
+checks both registrations and the method against the linker's symbols. CI also
+substitutes `Main`'s address for `ExampleMethod` in a copy of the map and
+requires that specific mismatch to fail. The test removes its temporary dump.
 
 The v111 support adapts the layout work from
 [roytu/Il2CppDumper](https://github.com/roytu/Il2CppDumper/commit/079549baba2533d5a40033dd060c8a2b494b601c)
